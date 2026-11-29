@@ -525,13 +525,13 @@ class experiment:
             - **indices**: list of int, all state indices for execution; restricting 
             states in cube_indx to those within the desired window.
         '''
-        div = int(len(indices)/N)
+        indices = np.asarray(indices,dtype=int)
+        chunks = np.array_split(indices,N)
         pool = ThreadPool(N)
-        results = np.array(pool.map(self.Mk_wrapper,[indices[ii*div:(ii+1)*div] for ii in range(N)]))
+        results = pool.map(self.Mk_wrapper,chunks)
         pool.close()
         pool.join()
-        results = results.reshape(len(indices),2,3)
-        self.Mk[indices] = results
+        self.Mk[indices] = np.concatenate(results,axis=0)
         
         
     def Mk_wrapper(self,ilist):
