@@ -46,3 +46,30 @@ def test_angle_mesh_matches_momentum_mesh_at_same_emission_directions(vo, angle)
         assert np.ptp(angular[:, 2]) > 0
     else:
         assert_allclose(angular[:, 2], fixed_kz, rtol=0, atol=1e-12)
+
+
+def _matrix_element_experiment(n_states):
+    scan = experiment.__new__(experiment)
+    scan.pks = np.zeros((n_states, 4))
+    scan.Mk = np.zeros((n_states, 2, 3), dtype=complex)
+    scan.M_compute = lambda i: (i + 1) * np.arange(1, 7).reshape(2, 3) * (1 + 1j)
+    return scan
+
+
+@pytest.mark.parametrize(
+    "threads,indices",
+    [
+        (2, np.arange(5)),
+        (3, np.array([0, 2, 3, 5, 6, 7, 9])),
+        (4, np.array([1, 4])),
+        (2, np.arange(6)),
+    ],
+)
+def test_threaded_matrix_elements_match_serial(threads, indices):
+    serial = _matrix_element_experiment(10)
+    serial.serial_Mk(indices)
+    threaded = _matrix_element_experiment(10)
+    threaded.thread_Mk(threads, indices)
+
+    assert_allclose(threaded.Mk, serial.Mk, rtol=0, atol=0)
+    assert np.count_nonzero(np.any(threaded.Mk != 0, axis=(1, 2))) == indices.size
